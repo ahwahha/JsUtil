@@ -172,7 +172,7 @@ Util.parseCsv = function (csv, delimiter = ',') {
     }
 
     function splitCSVLine(line, delimiter) {
-        const regex = new RegExp(`(?:^|${delimiter})(\"(?:[^\"]+|\"\")*\"|[^${delimiter}]*)`, 'g');
+        const regex = new RegExp('(?:^|${delimiter})(\"(?:[^\"]+|\"\")*\"|[^${delimiter}]*)', 'g');
         const matches = [];
         let match;
         while (match = regex.exec(line)) {
