@@ -134,85 +134,99 @@ Util.downloadBlob = function (blob, filename = 'filename') {
 };
 
 Util.parseCsv = function (csv, delimiter = ',') {
-    function splitCSVLines(input) {
-        const lines = [];
-        let currentLine = '';
-        let insideQuotes = false;
+    if (csv.charCodeAt(0) === 0xFEFF) {
+        csv = csv.slice(1);
+    }
 
-        for (let i = 0; i < input.length; i++) {
-            const char = input[i];
-            const nextChar = input[i + 1];
+    const rows = [];
+    let row = [];
+    let field = '';
+    let insideQuotes = false;
 
+    for (let i = 0; i < csv.length; i++) {
+        const char = csv[i];
+        const nextChar = csv[i + 1];
+
+        if (insideQuotes) {
             if (char === '"') {
-                if (insideQuotes && nextChar === '"') {
-                    // Handle escaped quote by adding a single quote to the current line
-                    currentLine += '"';
-                    i++; // Skip the next character
+                if (nextChar === '"') {
+                    field += '"';
+                    i++;
                 } else {
-                    insideQuotes = !insideQuotes;
+                    insideQuotes = false;
                 }
-            } else if (!insideQuotes && (char === '\n' || (char === '\r' && nextChar !== '\n'))) {
-                lines.push(currentLine);
-                currentLine = '';
-            } else if (!insideQuotes && char === '\r' && nextChar === '\n') {
-                lines.push(currentLine);
-                currentLine = '';
-                i++; // Skip the next character as it's part of \r\n
             } else {
-                currentLine += char;
+                field += char;
             }
+        } else if (char === '"') {
+            insideQuotes = true;
+        } else if (csv.startsWith(delimiter, i)) {
+            row.push(field);
+            field = '';
+            i += delimiter.length - 1;
+        } else if (char === '\r' || char === '\n') {
+            if (char === '\r' && nextChar === '\n') {
+                i++;
+            }
+            row.push(field);
+            rows.push(row);
+            row = [];
+            field = '';
+        } else {
+            field += char;
         }
-
-        // Add the last line if there's any remaining content
-        if (currentLine) {
-            lines.push(currentLine);
-        }
-
-        return lines;
     }
 
-    function splitCSVLine(line, delimiter) {
-        const regex = new RegExp('(?:^|${delimiter})(\"(?:[^\"]+|\"\")*\"|[^${delimiter}]*)', 'g');
-        const matches = [];
-        let match;
-        while (match = regex.exec(line)) {
-            matches.push(match[1].replace(/^\"|\"$/g, '').replace(/\"\"/g, '\"'));
-        }
-        return matches;
+    if (field !== '' || row.length > 0) {
+        row.push(field);
+        rows.push(row);
     }
 
-    function csvLineToObject(headers, lineArray) {
-        const obj = {};
-        for (let i = 0; i < headers.length; i++) {
-            obj[headers[i]] = lineArray[i];
-        }
-        return obj;
+    const nonEmptyRows = rows.filter(r => !(r.length === 1 && r[0] === ''));
+    if (nonEmptyRows.length === 0) {
+        return [];
     }
 
-    const lines = splitCSVLines(csv);
-    const headers = splitCSVLine(lines[0], delimiter);
+    const headers = nonEmptyRows[0];
     const result = [];
 
-    for (let i = 1; i < lines.length; i++) {
-        const currentLine = splitCSVLine(lines[i], delimiter);
-        const obj = csvLineToObject(headers, currentLine);
+    for (let i = 1; i < nonEmptyRows.length; i++) {
+        const obj = {};
+        for (let j = 0; j < headers.length; j++) {
+            obj[headers[j]] = nonEmptyRows[i][j] !== undefined ? nonEmptyRows[i][j] : '';
+        }
         result.push(obj);
     }
 
     return result;
 };
 
-Util.objectArrayToCsv = function (data, delimiter = ',', linebreak = '\n') {
-    let csv = '';
-    let headers = Object.keys(data[0]).sort((a, b) => { return a.localeCompare(b); });
-    // Add the data
-    data.forEach(function (row) {
-        let data = headers.map(header => JSON.stringify(row[header])).join(delimiter);
-        csv += (csv == '' ? '' : linebreak) + data;
+Util.objectArrayToCsv = function (data, delimiter = ',', linebreak = '\n', headers = null) {
+    const isMap = data.length > 0 && data[0] instanceof Map;
+    if (!headers) {
+        headers = isMap ? Array.from(data[0].keys()) : Object.keys(data[0]);
+    }
+    const getValue = (row, header) => isMap ? row.get(header) : row[header];
+    const quote = text => '"' + String(text).replace(/"/g, '""') + '"';
+    const needsQuote = text => text.includes(delimiter) || /["\r\n]/.test(text) || text !== text.trim();
+    const formatCell = function (value) {
+        if (value === null || value === undefined) {
+            return '';
+        }
+        if (typeof value === 'string') {
+            return quote(value);
+        }
+        if (typeof value === 'object') {
+            return quote(JSON.stringify(value));
+        }
+        const text = String(value);
+        return needsQuote(text) ? quote(text) : text;
+    };
+    const lines = data.map(function (row) {
+        return headers.map(header => formatCell(getValue(row, header))).join(delimiter);
     });
-    // Get the headers
-    csv = headers.join(delimiter) + linebreak + csv;
-    return csv;
+    const headerLine = headers.map(header => quote(header)).join(delimiter);
+    return [headerLine].concat(lines).join(linebreak);
 };
 
 Util.downloadAsCsv = function (data, fileName = 'data.csv', delimiter = ',') {
