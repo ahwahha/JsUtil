@@ -641,7 +641,7 @@ function JsonTable(c = null, kh = null) {
                             } else {
                                 return order ? (a[data] ? 1 : -1) : (a[data] ? -1 : 1);
                             }
-                        } else if (a[data] != '' && b[data] != '' && !isNaN(a[data]) && !isNaN(b[data])) {
+                        } else if (a[data] !== '' && b[data] !== '' && !isNaN(a[data]) && !isNaN(b[data])) {
                             // both number
                             if (parseFloat(a[data]) == parseFloat(b[data])) {
                                 return 0;
