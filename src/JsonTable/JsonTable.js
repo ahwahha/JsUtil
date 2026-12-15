@@ -220,6 +220,8 @@ function JsonTable(c = null, kh = null) {
         container = c instanceof Util ? c : new Util(c);
         return this;
     }
+    
+    let getTableDefaultSettings = function () { return tableDefaultSettings; }
 
     let getTableSettings = function () { return tableSettings; }
 
@@ -327,6 +329,9 @@ function JsonTable(c = null, kh = null) {
                 tableSettings['columns'][i] = { ...tableDefaultSettings.columns[0], ...tableSettings['columns'][i] };
                 tableSettings['columns'][i]['ori-filter'] = tableSettings['columns'][i]['filter'];
             }
+
+            haveSelection = false;
+            haveRemoval = false;
 
             return this;
         } catch (error) {
@@ -1455,7 +1460,7 @@ function JsonTable(c = null, kh = null) {
 
     return {
         setData, getData, resetData, insertData,
-        setTableSettings, getTableSettings, sortAsOriginal, setSorting,
+        setTableSettings, getTableSettings, getTableDefaultSettings, sortAsOriginal, setSorting,
         getSelected, getFiltered, getEdited, getInserted, getRemoved,
         createSelectBox, createRemoveBox, editData, setContainer, refreshTable, setFilter, setSorting, setStart, setEnd,
         shieldOn, shieldOff
